@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BagiRata — split bills in seconds on Fiber</title>
+<style>
+  :root{--bg:#0b1220;--card:#121c30;--line:#22314f;--txt:#eef3ff;--mut:#93a4c4;--acc:#2ee6a8;--acc2:#38bdf8;--warn:#fbbf24}
+  *{box-sizing:border-box;margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  body{background:radial-gradient(900px 500px at 85% -10%,#134e4a55,transparent),radial-gradient(800px 500px at -10% 110%,#1e3a8a55,transparent),var(--bg);color:var(--txt);min-height:100vh}
+  .wrap{max-width:1120px;margin:0 auto;padding:28px 20px 60px}
+  header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+  .logo{font-size:26px;font-weight:800;letter-spacing:-.5px}.logo span{color:var(--acc)}
+  .pill{border:1px solid var(--line);border-radius:999px;padding:7px 13px;color:var(--mut);font-size:13px;background:#0f1830}
+  .pill b{color:var(--acc)}
+  .hero{display:grid;grid-template-columns:1fr 1.15fr;gap:28px;margin-top:36px;align-items:start}
+  @media(max-width:860px){.hero{grid-template-columns:1fr}}
+  h1{font-size:52px;line-height:1.04;letter-spacing:-1.5px}
+  h1 em{font-style:normal;background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--mut);font-size:18px;line-height:1.55;margin:18px 0 26px;max-width:46ch}
+  .points{display:grid;gap:12px;color:var(--mut);font-size:15px}
+  .points b{color:var(--txt)}
+  .card{background:linear-gradient(180deg,#14203a,#101a2e);border:1px solid var(--line);border-radius:20px;padding:24px;box-shadow:0 24px 60px #0008}
+  label{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);display:block;margin:14px 0 6px}
+  input{width:100%;background:#0b1426;border:1px solid var(--line);border-radius:12px;color:var(--txt);padding:13px 14px;font-size:16px;outline:none}
+  input:focus{border-color:var(--acc)}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  button{border:0;border-radius:13px;padding:14px 18px;font-size:16px;font-weight:700;cursor:pointer;transition:.15s}
+  button:disabled{opacity:.45;cursor:wait}
+  .primary{background:linear-gradient(90deg,var(--acc),#34d399);color:#052e22;width:100%;margin-top:20px}
+  .primary:hover:not(:disabled){transform:translateY(-1px)}
+  .demo{background:#1d2c4a;color:var(--txt);border:1px solid var(--line);width:100%;margin-top:12px}
+  .demo:hover:not(:disabled){border-color:var(--acc2)}
+  .splithead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:6px}
+  .splithead h2{font-size:24px;letter-spacing:-.5px}
+  .total{color:var(--mut);font-size:14px;white-space:nowrap}.total b{color:var(--txt);font-size:18px}
+  .barwrap{background:#0b1426;border:1px solid var(--line);border-radius:999px;height:26px;margin:18px 0 8px;overflow:hidden;position:relative}
+  .bar{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,var(--acc2),var(--acc));transition:width .8s cubic-bezier(.2,.8,.2,1)}
+  .barlabel{display:flex;justify-content:space-between;color:var(--mut);font-size:14px}
+  .barlabel b{color:var(--acc);font-size:16px}
+  .people{display:grid;gap:12px;margin-top:18px}
+  .person{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#0d1730;border:1px solid var(--line);border-radius:16px;padding:15px 16px}
+  .person.paid{border-color:#14532d;background:#0c1f1a}
+  .avatar{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#052e22;background:linear-gradient(135deg,var(--acc),var(--acc2));flex:none}
+  .who{display:flex;gap:12px;align-items:center;min-width:0}
+  .name{font-weight:700}.share{color:var(--mut);font-size:13px;margin-top:2px;word-break:break-all}
+  .status{font-size:13px;font-weight:800;letter-spacing:.06em;padding:7px 11px;border-radius:999px;white-space:nowrap}
+  .waiting{background:#2a2110;color:var(--warn);border:1px solid #57451a}
+  .paidbadge{background:#052e22;color:var(--acc);border:1px solid #14532d}
+  .copy{background:none;border:1px solid var(--line);color:var(--mut);padding:6px 10px;font-size:12px;border-radius:9px;margin-top:7px}
+  .settled{margin-top:18px;text-align:center;font-size:22px;font-weight:800;color:var(--acc);display:none}
+  .note{color:var(--mut);font-size:13px;line-height:1.55;margin-top:16px}
+  .err{color:#fda4af;font-size:14px;margin-top:12px;min-height:18px}
+  footer{color:var(--mut);font-size:13px;margin-top:34px;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">Bagi<span>Rata</span></div>
+    <div class="pill" id="netpill">Fiber Network · <b>testnet live</b></div>
+  </header>
+
+  <div class="hero">
+    <section>
+      <h1>Split the bill.<br><em>Settle in seconds.</em></h1>
+      <p class="sub">BagiRata turns any shared bill into small Fiber payments. Everyone pays their exact share — no bank account, no waiting, no “I’ll transfer you later”.</p>
+      <div class="points">
+        <div>⚡ <b>Instant &amp; tiny</b> — shares as small as a coffee, settled over Fiber payment channels.</div>
+        <div>🌏 <b>Cross-border by default</b> — roommates, remote teams and diaspora families split in one link.</div>
+        <div>✅ <b>Watch it fill up</b> — the organizer sees every share land in real time until the bill is PAID.</div>
+      </div>
+      <div class="card" style="margin-top:26px">
+        <label for="title">What are you splitting?</label>
+        <input id="title" value="Team lunch in Jakarta">
+        <div class="row">
+          <div><label for="total">Total (CKB)</label><input id="total" type="number" value="3" min="0.1" step="0.1"></div>
+          <div><label for="names">People (comma separated)</label><input id="names" value="Andi, Budi, Citra"></div>
+        </div>
+        <button class="primary" id="create">Create split →</button>
+        <div class="err" id="err"></div>
+      </div>
+    </section>
+
+    <section class="card" id="splitcard">
+      <div class="splithead"><h2 id="stitle">Team lunch in Jakarta</h2><div class="total">Total <b id="stotal">3 CKB</b></div></div>
+      <div class="barwrap"><div class="bar" id="bar"></div></div>
+      <div class="barlabel"><span id="paidlabel">0 of 3 shares paid</span><b id="pct">0%</b></div>
+      <div class="people" id="people"></div>
+      <div class="settled" id="settled">🎉 PAID IN FULL — organizer received 3 CKB</div>
+      <button class="demo" id="pay" disabled>Pay next share (demo wallet · testnet)</button>
+      <p class="note">Demo note: the button above pays from a demo Fiber wallet on testnet, standing in for each participant’s own wallet. Every invoice and payment below is a real Fiber testnet payment — status is read live from the organizer’s node.</p>
+    </section>
+  </div>
+
+  <footer>Built for the Fiber Network “Show Me the Use Case” hackathon · BagiRata (patungan, Indonesian for “splitting a bill together”) · Testnet only, no real funds.</footer>
+</div>
+
+<script>
+let split = null, timer = null;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function render() {
+  if (!split) {
+    $('people').innerHTML = ['Andi','Budi','Citra'].map(n =>
+      `<div class="person"><div class="who"><div class="avatar">${n[0]}</div><div><div class="name">${n}</div><div class="share">1 CKB share · invoice created when you press Create split</div></div></div><span class="status waiting">WAITING</span></div>`).join('');
+    return;
+  }
+  $('stitle').textContent = split.title;
+  $('stotal').textContent = split.totalCkb + ' CKB';
+  $('bar').style.width = split.progress + '%';
+  $('pct').textContent = split.progress + '%';
+  $('paidlabel').textContent = `${split.paidCount} of ${split.participants.length} shares paid`;
+  $('settled').style.display = split.settled ? 'block' : 'none';
+  $('settled').textContent = `🎉 PAID IN FULL — organizer received ${split.totalCkb} CKB`;
+  $('pay').disabled = split.settled;
+  $('pay').textContent = split.settled ? 'All shares paid ✓' : 'Pay next share (demo wallet · testnet)';
+  $('people').innerHTML = split.participants.map(p => `
+    <div class="person ${p.status==='Paid'?'paid':''}">
+      <div class="who"><div class="avatar">${esc(p.name[0]||'?')}</div>
+        <div><div class="name">${esc(p.name)}</div>
+        <div class="share">${p.shareCkb} CKB · ${p.invoice.slice(0,26)}…</div>
+        <button class="copy" onclick="navigator.clipboard.writeText('${p.invoice}');this.textContent='Copied ✓'">Copy Fiber invoice</button></div>
+      </div>
+      <span class="status ${p.status==='Paid'?'paidbadge':'waiting'}">${p.status==='Paid'?'✓ PAID':'WAITING'}</span>
+    </div>`).join('');
+}
+render();
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.status);
+  return j;
+}
+$('create').onclick = async () => {
+  $('err').textContent = ''; $('create').disabled = true; $('create').textContent = 'Creating Fiber invoices…';
+  try {
+    split = await api('/api/splits', {method:'POST', headers:{'content-type':'application/json'},
+      body: JSON.stringify({title:$('title').value, totalCkb:Number($('total').value),
+        participants:$('names').value.split(',').map(s=>s.trim()).filter(Boolean)})});
+    render();
+    clearInterval(timer);
+    timer = setInterval(async () => { if (split && !split.settled) { split = await api('/api/splits/'+split.id); render(); } }, 3000);
+  } catch(e) { $('err').textContent = e.message; }
+  $('create').disabled = false; $('create').textContent = 'Create split →';
+};
+$('pay').onclick = async () => {
+  $('pay').disabled = true; $('pay').textContent = 'Paying over Fiber…';
+  try { split = await api(`/api/splits/${split.id}/demo-pay`, {method:'POST'}); }
+  catch(e) { $('err').textContent = e.message; }
+  render();
+};
+// Shareable link: /?split=<id> loads an existing split live.
+const qid = new URLSearchParams(location.search).get('split');
+if (qid) api('/api/splits/' + qid).then(s => { split = s; render();
+  timer = setInterval(async () => { if (split && !split.settled) { split = await api('/api/splits/'+split.id); render(); } }, 3000);
+}).catch(e => $('err').textContent = e.message);
+fetch('/api/health').then(r=>r.json()).then(h=>{
+  if (h.ok) $('netpill').innerHTML = `Fiber testnet · node v${h.version} · <b>live</b>`;
+}).catch(()=>{ $('netpill').textContent = 'Fiber node offline'; });
+</script>
+</body>
+</html>
